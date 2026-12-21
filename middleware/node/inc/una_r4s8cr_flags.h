@@ -8,7 +8,13 @@
 #ifndef __UNA_R4S8CR_FLAGS_H__
 #define __UNA_R4S8CR_FLAGS_H__
 
+#include "rs485_bridge_flags.h"
+
 /*** UNA R4S8CR compilation flags ***/
+
+#ifndef RS485_BRIDGE_ENABLE_UNA_R4S8CR
+#define UNA_R4S8CR_DISABLE
+#endif
 
 #define UNA_R4S8CR_NODE_ACCESS_RETRY_MAX        1
 

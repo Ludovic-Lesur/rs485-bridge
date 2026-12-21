@@ -94,7 +94,6 @@ target_sources(${PROJECT_NAME}
         middleware/analog/src/analog.c
         middleware/cli/src/cli.c
         middleware/node/src/node.c
-        middleware/node/src/una_at_hw.c
         middleware/power/src/power.c
         application/src/main.c
 )

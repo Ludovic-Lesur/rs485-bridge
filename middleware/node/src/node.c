@@ -130,14 +130,18 @@ static NODE_status_t _NODE_print_header(char_t* line, uint32_t* line_size) {
     STRING_status_t string_status = STRING_SUCCESS;
     // Print protocol.
     switch (node_ctx.protocol) {
+#ifdef RS485_BRIDGE_ENABLE_UNA_AT
     case NODE_PROTOCOL_UNA_AT:
         string_status = STRING_append_string(line, NODE_RX_BUFFER_SIZE_BYTES, "[ UNA-AT : ", line_size);
         STRING_exit_error(NODE_ERROR_BASE_STRING);
         break;
+#endif
+#ifdef RS485_BRIDGE_ENABLE_UNA_R4S8CR
     case NODE_PROTOCOL_UNA_R4S8CR:
         string_status = STRING_append_string(line, NODE_RX_BUFFER_SIZE_BYTES, "[ UNA-R4S8CR : ", line_size);
         STRING_exit_error(NODE_ERROR_BASE_STRING);
         break;
+#endif
     default:
         string_status = STRING_append_string(line, NODE_RX_BUFFER_SIZE_BYTES, "[ UNKNOWN : ", line_size);
         STRING_exit_error(NODE_ERROR_BASE_STRING);

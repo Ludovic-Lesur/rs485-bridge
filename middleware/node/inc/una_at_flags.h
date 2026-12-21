@@ -8,12 +8,17 @@
 #ifndef EMBEDDED_UTILS_DISABLE_FLAGS_FILE
 #include "embedded_utils_flags.h"
 #endif
+#include "rs485_bridge_flags.h"
 #include "terminal_instance.h"
 
 #ifndef __UNA_AT_FLAGS_H__
 #define __UNA_AT_FLAGS_H__
 
 /*** UNA AT compilation flags ***/
+
+#ifndef RS485_BRIDGE_ENABLE_UNA_AT
+#define UNA_AT_DISABLE
+#endif
 
 #define UNA_AT_TERMINAL_INSTANCE                TERMINAL_INSTANCE_LMAC
 

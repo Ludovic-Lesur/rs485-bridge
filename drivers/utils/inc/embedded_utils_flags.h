@@ -10,6 +10,7 @@
 
 #include "lmac.h"
 #include "lptim.h"
+#include "rs485_bridge_flags.h"
 #include "version.h"
 
 /*** Embedded utility functions compilation flags ***/
@@ -17,6 +18,7 @@
 #define EMBEDDED_UTILS_DELAY_ERROR_BASE_LAST                LPTIM_ERROR_BASE_LAST
 #define EMBEDDED_UTILS_HW_INTERFACE_ERROR_BASE_LAST         LMAC_ERROR_BASE_LAST
 
+#ifdef RS485_BRIDGE_ENABLE_UNA_AT
 #define EMBEDDED_UTILS_AT_MASTER_INSTANCES_NUMBER           1
 //#define EMBEDDED_UTILS_AT_MASTER_BAUD_RATE
 #define EMBEDDED_UTILS_AT_MASTER_BUFFER_SIZE                128
@@ -25,6 +27,9 @@
 //#define EMBEDDED_UTILS_AT_MASTER_COMMAND_ENDING_LF_ENABLE
 #define EMBEDDED_UTILS_AT_MASTER_REPLY_TRIGGER_CR_ENABLE
 //#define EMBEDDED_UTILS_AT_MASTER_REPLY_TRIGGER_LF_ENABLE
+#else
+#define EMBEDDED_UTILS_AT_MASTER_DISABLE
+#endif
 
 #define EMBEDDED_UTILS_AT_SLAVE_INSTANCES_NUMBER            1
 #ifdef DIM
