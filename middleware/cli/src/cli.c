@@ -18,7 +18,7 @@
 // Components.
 #include "dip_switch.h"
 // Utils.
-#include "at.h"
+#include "at_slave.h"
 #include "error.h"
 #include "maths.h"
 #include "parser.h"
@@ -44,29 +44,29 @@
 
 /*******************************************************************/
 typedef struct {
-    volatile uint8_t at_process_flag;
+    volatile uint8_t at_slave_process_flag;
     PARSER_context_t* at_parser_ptr;
 } CLI_context_t;
 
 /*** CLI local functions declaration ***/
 
 /*******************************************************************/
-static AT_status_t _CLI_z_callback(void);
-static AT_status_t _CLI_rcc_callback(void);
-static AT_status_t _CLI_adc_callback(void);
+static AT_SLAVE_status_t _CLI_z_callback(void);
+static AT_SLAVE_status_t _CLI_rcc_callback(void);
+static AT_SLAVE_status_t _CLI_adc_callback(void);
 #if (((defined DIM) && (defined HW1_0)) || (defined RS485_BRIDGE))
-static AT_status_t _CLI_vrs_callback(void);
+static AT_SLAVE_status_t _CLI_vrs_callback(void);
 #endif
-static AT_status_t _CLI_node_scan_callback(void);
-static AT_status_t _CLI_node_get_protocol_callback(void);
-static AT_status_t _CLI_node_set_protocol_callback(void);
-static AT_status_t _CLI_node_write_callback(void);
-static AT_status_t _CLI_node_read_callback(void);
-static AT_status_t _CLI_node_command_callback(void);
+static AT_SLAVE_status_t _CLI_node_scan_callback(void);
+static AT_SLAVE_status_t _CLI_node_get_protocol_callback(void);
+static AT_SLAVE_status_t _CLI_node_set_protocol_callback(void);
+static AT_SLAVE_status_t _CLI_node_write_callback(void);
+static AT_SLAVE_status_t _CLI_node_read_callback(void);
+static AT_SLAVE_status_t _CLI_node_command_callback(void);
 
 /*** CLI local global variables ***/
 
-static const AT_command_t CLI_COMMANDS_LIST[] = {
+static const AT_SLAVE_command_t CLI_COMMANDS_LIST[] = {
     {
         .syntax = "Z",
         .parameters = NULL,
@@ -142,7 +142,7 @@ static const char_t* const CLI_NODE_PROTOCOL_NAME[NODE_PROTOCOL_LAST] = {
 };
 
 static CLI_context_t cli_ctx = {
-    .at_process_flag = 0,
+    .at_slave_process_flag = 0,
     .at_parser_ptr = NULL
 };
 
@@ -155,30 +155,30 @@ static CLI_context_t cli_ctx = {
         /* Stack error */ \
         ERROR_stack_add((ERROR_code_t) (driver_error_base + driver_status)); \
         /* Exit with execution error */ \
-        status = AT_ERROR_COMMAND_EXECUTION; \
+        status = AT_SLAVE_ERROR_COMMAND_EXECUTION; \
         goto errors; \
     } \
 }
 
 /*******************************************************************/
-static void _CLI_at_process_callback(void) {
+static void _CLI_at_slave_process_callback(void) {
     // Set local flag.
-    cli_ctx.at_process_flag = 1;
+    cli_ctx.at_slave_process_flag = 1;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_z_callback(void) {
+static AT_SLAVE_status_t _CLI_z_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     // Execute command.
     PWR_software_reset();
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_rcc_callback(void) {
+static AT_SLAVE_status_t _CLI_rcc_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     RCC_status_t rcc_status = RCC_SUCCESS;
     char_t* rcc_clock_name[RCC_CLOCK_LAST - 1] = { "SYS", "HSI", "MSI", "HSE", "PLL", "LSI", "LSE" };
     uint8_t rcc_clock_index = 0;
@@ -199,20 +199,20 @@ static AT_status_t _CLI_rcc_callback(void) {
         rcc_status = RCC_get_frequency_hz(rcc_clock_index, &clock_frequency);
         _CLI_check_driver_status(rcc_status, RCC_SUCCESS, ERROR_BASE_RCC);
         // Print data.
-        AT_reply_add_string(rcc_clock_name[idx]);
-        AT_reply_add_string((clock_status == 0) ? ":OFF:" : ":ON:");
-        AT_reply_add_integer((int32_t) clock_frequency, STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("Hz");
-        AT_reply_send();
+        AT_SLAVE_REPLY_ADD_STRING(rcc_clock_name[idx]);
+        AT_SLAVE_REPLY_ADD_STRING((clock_status == 0) ? ":OFF:" : ":ON:");
+        AT_SLAVE_REPLY_ADD_INTEGER((int32_t) clock_frequency, STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("Hz");
+        AT_SLAVE_REPLY_SEND();
     }
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_adc_callback(void) {
+static AT_SLAVE_status_t _CLI_adc_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     ANALOG_status_t analog_status = ANALOG_SUCCESS;
     int32_t generic_s32 = 0;
     // Turn analog front-end on.
@@ -220,31 +220,31 @@ static AT_status_t _CLI_adc_callback(void) {
     // MCU voltage.
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_MCU_VOLTAGE_MV, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_string("mcu_voltage=");
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("mV");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("mcu_voltage=");
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("mV");
+    AT_SLAVE_REPLY_SEND();
     // MCU temperature.
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_MCU_TEMPERATURE_DEGREES, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_string("mcu_temperature=");
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("dC");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("mcu_temperature=");
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("dC");
+    AT_SLAVE_REPLY_SEND();
     // Source voltage.
-    AT_reply_add_string("rs485_bus_voltage=");
+    AT_SLAVE_REPLY_ADD_STRING("rs485_bus_voltage=");
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_RS485_BUS_VOLTAGE_MV, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("mV");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("mV");
+    AT_SLAVE_REPLY_SEND();
     // Supercap voltage.
-    AT_reply_add_string("usb_voltage=");
+    AT_SLAVE_REPLY_ADD_STRING("usb_voltage=");
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_USB_VOLTAGE_MV, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("mV");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("mV");
+    AT_SLAVE_REPLY_SEND();
 errors:
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_ANALOG);
     return status;
@@ -252,14 +252,14 @@ errors:
 
 #if (((defined DIM) && (defined HW1_0)) || (defined RS485_BRIDGE))
 /*******************************************************************/
-static AT_status_t _CLI_vrs_callback(void) {
+static AT_SLAVE_status_t _CLI_vrs_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     int32_t state = 0;
     // Parse state.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_BOOLEAN, STRING_CHAR_NULL, &state);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Set state.
     if (state == 0) {
         POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_RS485);
@@ -273,52 +273,52 @@ errors:
 #endif
 
 /*******************************************************************/
-static AT_status_t _CLI_node_scan_callback(void) {
+static AT_SLAVE_status_t _CLI_node_scan_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     uint8_t idx = 0;
     // Check if TX is allowed.
     if (DIP_SWITCH_get_tx_mode() == DIP_SWITCH_TX_MODE_DISABLED) {
-        status = AT_ERROR_COMMAND_EXECUTION;
+        status = AT_SLAVE_ERROR_COMMAND_EXECUTION;
         goto errors;
     }
     // Init screen.
-    AT_reply_add_string("Nodes scan running...");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("Nodes scan running...");
+    AT_SLAVE_REPLY_SEND();
     // Perform bus scan.
     node_status = NODE_scan();
     _CLI_check_driver_status(node_status, NODE_SUCCESS, ERROR_BASE_NODE);
     // Print list.
-    AT_reply_add_integer((int32_t) NODES_LIST.count, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string(" node(s) found");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) NODES_LIST.count, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(" node(s) found");
+    AT_SLAVE_REPLY_SEND();
     for (idx = 0; idx < NODES_LIST.count; idx++) {
         // Print address.
-        AT_reply_add_integer(NODES_LIST.list[idx].address, STRING_FORMAT_HEXADECIMAL, 0);
-        AT_reply_add_string(":");
+        AT_SLAVE_REPLY_ADD_INTEGER(NODES_LIST.list[idx].address, STRING_FORMAT_HEXADECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING(":");
         // Print board type.
         if (NODES_LIST.list[idx].board_id == UNA_BOARD_ID_ERROR) {
-            AT_reply_add_string("ERROR");
+            AT_SLAVE_REPLY_ADD_STRING("ERROR");
         }
         else {
             if (NODES_LIST.list[idx].board_id >= UNA_BOARD_ID_LAST) {
-                AT_reply_add_integer((int32_t) (NODES_LIST.list[idx].board_id), STRING_FORMAT_HEXADECIMAL, 0);
+                AT_SLAVE_REPLY_ADD_INTEGER((int32_t) (NODES_LIST.list[idx].board_id), STRING_FORMAT_HEXADECIMAL, 0);
             }
             else {
-                AT_reply_add_string((char_t*) UNA_BOARD_NAME[NODES_LIST.list[idx].board_id]);
+                AT_SLAVE_REPLY_ADD_STRING((char_t*) UNA_BOARD_NAME[NODES_LIST.list[idx].board_id]);
             }
         }
-        AT_reply_send();
+        AT_SLAVE_REPLY_SEND();
     }
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_node_get_protocol_callback(void) {
+static AT_SLAVE_status_t _CLI_node_get_protocol_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     NODE_protocol_t protocol = NODE_PROTOCOL_NONE;
     uint32_t baud_rate = 0;
@@ -326,34 +326,34 @@ static AT_status_t _CLI_node_get_protocol_callback(void) {
     node_status = NODE_get_protocol(&protocol, &baud_rate);
     _CLI_check_driver_status(node_status, NODE_SUCCESS, ERROR_BASE_NODE);
     // Print value.
-    AT_reply_add_integer((int32_t) protocol, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) protocol, STRING_FORMAT_DECIMAL, 0);
     // Print name.
-    AT_reply_add_string(":");
-    AT_reply_add_string((char_t*) CLI_NODE_PROTOCOL_NAME[protocol]);
+    AT_SLAVE_REPLY_ADD_STRING(":");
+    AT_SLAVE_REPLY_ADD_STRING((char_t*) CLI_NODE_PROTOCOL_NAME[protocol]);
     // Print baud rate.
-    AT_reply_add_string(":");
-    AT_reply_add_integer((int32_t) baud_rate, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("bauds");
+    AT_SLAVE_REPLY_ADD_STRING(":");
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) baud_rate, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("bauds");
     // Send reply.
-    AT_reply_send();
+    AT_SLAVE_REPLY_SEND();
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_node_set_protocol_callback(void) {
+static AT_SLAVE_status_t _CLI_node_set_protocol_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     int32_t protocol = NODE_PROTOCOL_NONE;
     int32_t baud_rate = 0;
     // Parse protocol.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, CLI_CHAR_SEPARATOR, &protocol);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Parse baud rate
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, STRING_CHAR_NULL, &baud_rate);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Set protocol.
     node_status = NODE_set_protocol((NODE_protocol_t) protocol, (uint32_t) baud_rate);
     _CLI_check_driver_status(node_status, NODE_SUCCESS, ERROR_BASE_NODE);
@@ -362,9 +362,9 @@ errors:
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_node_write_callback(void) {
+static AT_SLAVE_status_t _CLI_node_write_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     UNA_access_status_t write_status;
@@ -375,26 +375,26 @@ static AT_status_t _CLI_node_write_callback(void) {
     uint32_t reg_mask = 0;
     // Check if TX is allowed.
     if (DIP_SWITCH_get_tx_mode() == DIP_SWITCH_TX_MODE_DISABLED) {
-        status = AT_ERROR_COMMAND_EXECUTION;
+        status = AT_SLAVE_ERROR_COMMAND_EXECUTION;
         goto errors;
     }
     // Parse node address.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_HEXADECIMAL, CLI_CHAR_SEPARATOR, &node_addr);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Read address parameter.
     parser_status = SWREG_parse_register(cli_ctx.at_parser_ptr, CLI_CHAR_SEPARATOR, &reg_addr);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // First try with 3 parameters.
     parser_status = SWREG_parse_register(cli_ctx.at_parser_ptr, CLI_CHAR_SEPARATOR, &reg_value);
     if (parser_status == PARSER_SUCCESS) {
         // Try parsing register mask parameter.
         parser_status = SWREG_parse_register(cli_ctx.at_parser_ptr, STRING_CHAR_NULL, &reg_mask);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     }
     else {
         // Try with only 2 parameters.
         parser_status = SWREG_parse_register(cli_ctx.at_parser_ptr, STRING_CHAR_NULL, &reg_value);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Perform full write operation since mask is not given.
         reg_mask = UNA_REGISTER_MASK_ALL;
     }
@@ -404,16 +404,16 @@ static AT_status_t _CLI_node_write_callback(void) {
     node_status = NODE_write_register(&node, reg_addr, reg_value, reg_mask, &write_status);
     _CLI_check_driver_status(node_status, NODE_SUCCESS, ERROR_BASE_NODE);
     // Print write status.
-    AT_reply_add_integer((int32_t) (write_status.all), STRING_FORMAT_HEXADECIMAL, 0);
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) (write_status.all), STRING_FORMAT_HEXADECIMAL, 0);
+    AT_SLAVE_REPLY_SEND();
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_node_read_callback(void) {
+static AT_SLAVE_status_t _CLI_node_read_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     UNA_access_status_t read_status;
@@ -424,37 +424,37 @@ static AT_status_t _CLI_node_read_callback(void) {
     uint8_t idx = 0;
     // Check if TX is allowed.
     if (DIP_SWITCH_get_tx_mode() == DIP_SWITCH_TX_MODE_DISABLED) {
-        status = AT_ERROR_COMMAND_EXECUTION;
+        status = AT_SLAVE_ERROR_COMMAND_EXECUTION;
         goto errors;
     }
     // Parse node address.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_HEXADECIMAL, CLI_CHAR_SEPARATOR, &node_addr);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Read address parameter.
     parser_status = SWREG_parse_register(cli_ctx.at_parser_ptr, STRING_CHAR_NULL, &reg_addr);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Perform read operation.
     node.address = node_addr;
     node.board_id = UNA_BOARD_ID_ERROR;
     node_status = NODE_read_register(&node, reg_addr, &reg_value, &read_status);
     _CLI_check_driver_status(node_status, NODE_SUCCESS, ERROR_BASE_NODE);
     // Print read status and register value.
-    AT_reply_add_integer((int32_t) (read_status.all), STRING_FORMAT_HEXADECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) (read_status.all), STRING_FORMAT_HEXADECIMAL, 0);
     if (read_status.flags == 0) {
-        AT_reply_add_string(":");
+        AT_SLAVE_REPLY_ADD_STRING(":");
         for (idx = 0; idx < UNA_REGISTER_SIZE_BYTES; idx++) {
-            AT_reply_add_integer((int32_t) ((reg_value >> ((UNA_REGISTER_SIZE_BYTES - 1 - idx) << 3)) & 0xFF), STRING_FORMAT_HEXADECIMAL, 0);
+            AT_SLAVE_REPLY_ADD_INTEGER((int32_t) ((reg_value >> ((UNA_REGISTER_SIZE_BYTES - 1 - idx) << 3)) & 0xFF), STRING_FORMAT_HEXADECIMAL, 0);
         }
     }
-    AT_reply_send();
+    AT_SLAVE_REPLY_SEND();
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_node_command_callback(void) {
+static AT_SLAVE_status_t _CLI_node_command_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     UNA_command_parameters_t command_params;
@@ -462,24 +462,24 @@ static AT_status_t _CLI_node_command_callback(void) {
     uint8_t command_offset = 0;
     // Check if TX is allowed.
     if (DIP_SWITCH_get_tx_mode() == DIP_SWITCH_TX_MODE_DISABLED) {
-        status = AT_ERROR_COMMAND_EXECUTION;
+        status = AT_SLAVE_ERROR_COMMAND_EXECUTION;
         goto errors;
     }
     // Parse node address.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_HEXADECIMAL, CLI_CHAR_SEPARATOR, &node_addr);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Set command offset.
     command_offset = ((cli_ctx.at_parser_ptr)->separator_index) + 1;
     // Update parameters.
     command_params.node_addr = (UNA_node_address_t) node_addr;
     command_params.command = (char_t*) &((cli_ctx.at_parser_ptr)->buffer[command_offset]);
     // Print node access.
-    AT_reply_add_integer(UNA_NODE_ADDRESS_RS485_BRIDGE, STRING_FORMAT_HEXADECIMAL, 0);
-    AT_reply_add_string(" > ");
-    AT_reply_add_integer(command_params.node_addr, STRING_FORMAT_HEXADECIMAL, 0);
-    AT_reply_add_string(" : ");
-    AT_reply_add_string(command_params.command);
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER(UNA_NODE_ADDRESS_RS485_BRIDGE, STRING_FORMAT_HEXADECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(" > ");
+    AT_SLAVE_REPLY_ADD_INTEGER(command_params.node_addr, STRING_FORMAT_HEXADECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(" : ");
+    AT_SLAVE_REPLY_ADD_STRING(command_params.command);
+    AT_SLAVE_REPLY_SEND();
     // Perform read operation.
     node_status = NODE_send_command(&command_params);
     _CLI_check_driver_status(node_status, NODE_SUCCESS, ERROR_BASE_NODE);
@@ -489,8 +489,8 @@ errors:
 
 /*******************************************************************/
 static void _CLI_node_print_frame_callback(char_t* frame) {
-    AT_reply_add_string(frame);
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING(frame);
+    AT_SLAVE_REPLY_SEND();
 }
 
 /*** AT functions ***/
@@ -499,22 +499,31 @@ static void _CLI_node_print_frame_callback(char_t* frame) {
 CLI_status_t CLI_init(void) {
     // Local variables.
     CLI_status_t status = CLI_SUCCESS;
-    AT_status_t at_status = AT_SUCCESS;
+    AT_SLAVE_status_t at_slave_status = AT_SLAVE_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
-    AT_configuration_t at_config;
+    AT_SLAVE_configuration_t at_slave_config;
     uint8_t idx = 0;
-    // Init context.
-    cli_ctx.at_process_flag = 0;
-    cli_ctx.at_parser_ptr = NULL;
+    // Configuration.
+    at_slave_config.terminal_instance = TERMINAL_INSTANCE_CLI;
+#ifndef EMBEDDED_UTILS_AT_SLAVE_BAUD_RATE
+    at_slave_config.terminal_baud_rate = 9600;
+#endif
+#ifdef AT_SLAVE_DYNAMIC_COMMAND_TRIGGER
+    at_slave_config.command_trigger_cr_enable = 1;
+    at_slave_config.command_trigger_lf_enable = 0;
+#endif
+#ifdef AT_SLAVE_DYNAMIC_REPLY_ENDING
+    at_slave_config.reply_ending_cr_enable = 1;
+    at_slave_config.reply_ending_lf_enable = 1;
+#endif
+    at_slave_config.process_callback = &_CLI_at_slave_process_callback;
     // Init AT driver.
-    at_config.terminal_instance = TERMINAL_INSTANCE_CLI;
-    at_config.process_callback = &_CLI_at_process_callback;
-    at_status = AT_init(&at_config, &(cli_ctx.at_parser_ptr));
-    AT_exit_error(CLI_ERROR_BASE_AT);
+    at_slave_status = AT_SLAVE_INIT(&at_slave_config, &(cli_ctx.at_parser_ptr));
+    AT_SLAVE_exit_error(CLI_ERROR_BASE_AT_SLAVE);
     // Register commands.
-    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_command_t)); idx++) {
-        at_status = AT_register_command(&(CLI_COMMANDS_LIST[idx]));
-        AT_exit_error(CLI_ERROR_BASE_AT);
+    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_SLAVE_command_t)); idx++) {
+        at_slave_status = AT_SLAVE_REGISTER_COMMAND(&(CLI_COMMANDS_LIST[idx]));
+        AT_SLAVE_exit_error(CLI_ERROR_BASE_AT_SLAVE);
     }
     // Init node layer.
     node_status = NODE_init(&_CLI_node_print_frame_callback);
@@ -527,17 +536,17 @@ errors:
 CLI_status_t CLI_de_init(void) {
     // Local variables.
     CLI_status_t status = CLI_SUCCESS;
-    AT_status_t at_status = AT_SUCCESS;
+    AT_SLAVE_status_t at_slave_status = AT_SLAVE_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     uint8_t idx = 0;
     // Unregister commands.
-    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_command_t)); idx++) {
-        at_status = AT_unregister_command(&(CLI_COMMANDS_LIST[idx]));
-        AT_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT);
+    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_SLAVE_command_t)); idx++) {
+        at_slave_status = AT_SLAVE_UNREGISTER_COMMAND(&(CLI_COMMANDS_LIST[idx]));
+        AT_SLAVE_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT_SLAVE);
     }
     // Release AT driver.
-    at_status = AT_de_init();
-    AT_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT);
+    at_slave_status = AT_SLAVE_DE_INIT();
+    AT_SLAVE_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT_SLAVE);
     // Release node layer.
     node_status = NODE_de_init();
     NODE_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_NODE);
@@ -548,15 +557,15 @@ CLI_status_t CLI_de_init(void) {
 CLI_status_t CLI_process(void) {
     // Local variables.
     CLI_status_t status = CLI_SUCCESS;
-    AT_status_t at_status = AT_SUCCESS;
+    AT_SLAVE_status_t at_slave_status = AT_SLAVE_SUCCESS;
     NODE_status_t node_status = NODE_SUCCESS;
     // Check process flag.
-    if (cli_ctx.at_process_flag != 0) {
+    if (cli_ctx.at_slave_process_flag != 0) {
         // Clear flag.
-        cli_ctx.at_process_flag = 0;
+        cli_ctx.at_slave_process_flag = 0;
         // Process AT driver.
-        at_status = AT_process();
-        AT_exit_error(CLI_ERROR_BASE_AT);
+        at_slave_status = AT_SLAVE_PROCESS();
+        AT_SLAVE_exit_error(CLI_ERROR_BASE_AT_SLAVE);
     }
     // Process bus decoding.
     node_status = NODE_process();

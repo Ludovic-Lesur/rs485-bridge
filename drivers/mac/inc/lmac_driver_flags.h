@@ -10,10 +10,16 @@
 
 #include "lpuart.h"
 #include "nvm.h"
+#include "usart.h"
 
 /*** LMAC driver compilation flags ***/
 
+#ifdef DIM
 #define LMAC_DRIVER_HW_INTERFACE_ERROR_BASE_LAST    LPUART_ERROR_BASE_LAST
+#endif
+#ifdef RS485_BRIDGE
+#define LMAC_DRIVER_HW_INTERFACE_ERROR_BASE_LAST    USART_ERROR_BASE_LAST
+#endif
 #define LMAC_DRIVER_NVM_ERROR_BASE_LAST             NVM_ERROR_BASE_LAST
 
 #define LMAC_DRIVER_MODE_MASTER

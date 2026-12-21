@@ -8,7 +8,7 @@
 #ifndef __CLI_H__
 #define __CLI_H__
 
-#include "at.h"
+#include "at_slave.h"
 #include "error.h"
 #include "node.h"
 #include "types.h"
@@ -23,8 +23,8 @@ typedef enum {
     // Driver errors.
     CLI_SUCCESS = 0,
     // Low level drivers errors.
-    CLI_ERROR_BASE_AT = ERROR_BASE_STEP,
-    CLI_ERROR_BASE_NODE = (CLI_ERROR_BASE_AT + AT_ERROR_BASE_LAST),
+    CLI_ERROR_BASE_AT_SLAVE = ERROR_BASE_STEP,
+    CLI_ERROR_BASE_NODE = (CLI_ERROR_BASE_AT_SLAVE + AT_SLAVE_ERROR_BASE_LAST),
     // Last base value.
     CLI_ERROR_BASE_LAST = (CLI_ERROR_BASE_NODE + NODE_ERROR_BASE_LAST)
 } CLI_status_t;
